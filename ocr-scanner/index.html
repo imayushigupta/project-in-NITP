@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AuraScan OCR | Premium Client-Side Document Scanner</title>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Local Stylesheet -->
+    <link rel="stylesheet" href="style.css">
+    
+    <!-- CDNs -->
+    <!-- Tesseract.js for OCR -->
+    <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+    <!-- jsPDF for PDF exports -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <!-- Lucide Icons -->
+    <script src="https://cdn.jsdelivr.net/npm/lucide@0.344.0/dist/umd/lucide.min.js"></script>
+</head>
+<body class="dark-theme">
+    <div class="app-container">
+        <!-- Sidebar Navigation -->
+        <aside class="sidebar" id="sidebar">
+            <div class="sidebar-header">
+                <div class="logo-container">
+                    <div class="logo-icon-pulse">
+                        <i data-lucide="scan-eye" class="logo-icon"></i>
+                    </div>
+                    <span class="logo-text">Aura<span class="text-accent">Scan</span></span>
+                </div>
+                <button class="btn-icon sidebar-toggle-btn" id="sidebar-toggle" aria-label="Toggle Sidebar">
+                    <i data-lucide="chevron-left"></i>
+                </button>
+            </div>
+
+            <nav class="sidebar-nav">
+                <button class="nav-item active" data-target="view-scanner" id="nav-btn-scan">
+                    <i data-lucide="scan"></i>
+                    <span>New Scan</span>
+                </button>
+                <button class="nav-item" data-target="view-history" id="nav-btn-history">
+                    <i data-lucide="folder-open"></i>
+                    <span>My Documents</span>
+                </button>
+                <button class="nav-item" data-target="view-settings" id="nav-btn-settings">
+                    <i data-lucide="settings"></i>
+                    <span>Settings & Stats</span>
+                </button>
+            </nav>
+
+            <!-- Quick Stats Panel -->
+            <div class="sidebar-footer">
+                <div class="stats-card">
+                    <div class="stats-header">
+                        <span>LocalStorage Status</span>
+                        <span id="storage-percent-label">0%</span>
+                    </div>
+                    <div class="stats-progress-bar">
+                        <div class="stats-progress-fill" id="storage-progress-fill" style="width: 0%"></div>
+                    </div>
+                    <div class="stats-row">
+                        <span class="stat-lbl"><i data-lucide="database" class="small-icon"></i> Used:</span>
+                        <span class="stat-val" id="storage-used-lbl">0 KB</span>
+                    </div>
+                </div>
+                <div class="theme-toggle-container">
+                    <button class="theme-toggle-btn active" id="theme-btn-dark" title="Dark Theme">
+                        <i data-lucide="moon"></i>
+                    </button>
+                    <button class="theme-toggle-btn" id="theme-btn-light" title="Light Theme">
+                        <i data-lucide="sun"></i>
+                    </button>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Main Content Area -->
+        <main class="main-content">
+            
+            <!-- View 1: Scanner & Workspace -->
+            <section class="app-view active" id="view-scanner">
+                <div class="view-header">
+                    <div>
+                        <h1 class="view-title">Scan Workspace</h1>
+                        <p class="view-subtitle">Upload an image or use your camera, adjust crop boundaries, and run OCR.</p>
+                    </div>
+                </div>
+
+                <!-- Input Selection Step -->
+                <div class="workspace-card" id="source-selection-panel">
+                    <div class="source-grid">
+                        <div class="source-card" id="source-card-upload">
+                            <div class="source-icon-circle">
+                                <i data-lucide="upload-cloud"></i>
+                            </div>
+                            <h3>Upload Document</h3>
+                            <p>Drag & drop or browse your local files. Supports PNG, JPG, WEBP.</p>
+                            <input type="file" id="file-input" accept="image/*" class="hidden-input">
+                            <button class="btn btn-primary" onclick="document.getElementById('file-input').click()">Browse Files</button>
+                        </div>
+                        <div class="source-card" id="source-card-camera">
+                            <div class="source-icon-circle">
+                                <i data-lucide="camera"></i>
+                            </div>
+                            <h3>Use Web Camera</h3>
+                            <p>Capture a high-resolution snapshot directly using your device's webcam.</p>
+                            <button class="btn btn-secondary" id="btn-open-camera">Start Camera</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Live Camera Preview Panel -->
+                <div class="workspace-card hidden" id="camera-stream-panel">
+                    <div class="camera-workspace">
+                        <div class="camera-stream-container">
+                            <video id="camera-video" autoplay playsinline></video>
+                            <div class="camera-guide-overlay">
+                                <div class="guide-box"></div>
+                                <div class="guide-text">Align document within the frame</div>
+                            </div>
+                            <div class="camera-flash-overlay" id="camera-flash"></div>
+                        </div>
+                        <div class="camera-controls">
+                            <div class="control-row">
+                                <label for="camera-select"><i data-lucide="video" class="small-icon"></i> Select Device:</label>
+                                <select id="camera-select" class="form-select"></select>
+                            </div>
+                            <div class="control-buttons">
+                                <button class="btn btn-danger btn-icon-text" id="btn-cancel-camera">
+                                    <i data-lucide="x"></i><span>Cancel</span>
+                                </button>
+                                <button class="btn-shutter" id="btn-capture" title="Capture Snapshot">
+                                    <div class="shutter-inner"></div>
+                                </button>
+                                <div style="width: 80px;"></div> <!-- Spacer to balance cancel btn -->
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Cropper & Perspective Warp Panel -->
+                <div class="workspace-card hidden" id="cropper-panel">
+                    <div class="workspace-section-header">
+                        <h2>Step 1: Document Boundary Correction</h2>
+                        <div class="action-buttons-group">
+                            <button class="btn btn-tertiary btn-icon-text" id="btn-auto-corners">
+                                <i data-lucide="wand-2"></i><span>Auto Corners</span>
+                            </button>
+                            <button class="btn btn-primary btn-icon-text" id="btn-apply-warp">
+                                <i data-lucide="grid-3x3"></i><span>Warp & Flatten</span>
+                            </button>
+                            <button class="btn btn-secondary btn-icon-text" id="btn-reset-warp">
+                                <i data-lucide="refresh-cw"></i><span>Reset</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="cropper-container">
+                        <div class="cropper-canvas-wrapper" id="cropper-wrapper">
+                            <!-- Selected original image -->
+                            <img id="cropper-image" alt="Scanner source image" class="cropper-img-underlay">
+                            <!-- Overlay markers container -->
+                            <div class="cropper-markers-overlay" id="markers-overlay">
+                                <svg class="markers-svg-connectors" id="markers-svg"></svg>
+                                <div class="corner-handle" id="handle-tl" data-corner="tl"><span>TL</span></div>
+                                <div class="corner-handle" id="handle-tr" data-corner="tr"><span>TR</span></div>
+                                <div class="corner-handle" id="handle-br" data-corner="br"><span>BR</span></div>
+                                <div class="corner-handle" id="handle-bl" data-corner="bl"><span>BL</span></div>
+                            </div>
+                        </div>
+                        <div class="cropper-help">
+                            <i data-lucide="info" class="small-icon text-accent"></i>
+                            <span>Drag the four corner markers to align with the boundaries of the paper document, then click "Warp & Flatten".</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Filters & Image Enhancer Panel -->
+                <div class="workspace-card hidden" id="editor-panel">
+                    <div class="workspace-section-header">
+                        <h2>Step 2: Image Enhancements & Filter</h2>
+                        <div class="action-buttons-group">
+                            <button class="btn btn-secondary btn-icon-text" id="btn-editor-undo" title="Undo Last Action">
+                                <i data-lucide="undo-2"></i><span>Undo</span>
+                            </button>
+                            <button class="btn btn-secondary btn-icon-text" id="btn-editor-redo" title="Redo Last Action">
+                                <i data-lucide="redo-2"></i><span>Redo</span>
+                            </button>
+                            <button class="btn btn-primary btn-icon-text btn-pulse" id="btn-run-ocr">
+                                <i data-lucide="cpu"></i><span>Run OCR Engine</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="editor-workspace-grid">
+                        <div class="editor-canvas-column">
+                            <div class="canvas-card">
+                                <canvas id="editor-canvas"></canvas>
+                            </div>
+                        </div>
+                        <div class="editor-controls-column">
+                            <div class="controls-card">
+                                <h3>Orientation</h3>
+                                <div class="btn-group">
+                                    <button class="btn btn-secondary btn-icon-text" id="btn-rotate-left">
+                                        <i data-lucide="rotate-ccw"></i><span>Left 90°</span>
+                                    </button>
+                                    <button class="btn btn-secondary btn-icon-text" id="btn-rotate-right">
+                                        <i data-lucide="rotate-cw"></i><span>Right 90°</span>
+                                    </button>
+                                </div>
+
+                                <div class="divider"></div>
+
+                                <h3>Enhancement Filters</h3>
+                                <div class="filter-options">
+                                    <button class="filter-btn active" data-filter="original" id="f-btn-orig">
+                                        <i data-lucide="image"></i>
+                                        <span>Original</span>
+                                    </button>
+                                    <button class="filter-btn" data-filter="grayscale" id="f-btn-gray">
+                                        <i data-lucide="eye-off"></i>
+                                        <span>Grayscale</span>
+                                    </button>
+                                    <button class="filter-btn" data-filter="adaptive" id="f-btn-adapt">
+                                        <i data-lucide="sparkles"></i>
+                                        <span>Adaptive B&W</span>
+                                    </button>
+                                    <button class="filter-btn" data-filter="sobel" id="f-btn-sobel">
+                                        <i data-lucide="activity"></i>
+                                        <span>Sobel Edges</span>
+                                    </button>
+                                </div>
+
+                                <div class="slider-container hidden" id="adaptive-slider-group">
+                                    <div class="slider-header">
+                                        <span>Threshold Sensitivity</span>
+                                        <span id="sensitivity-val">15%</span>
+                                    </div>
+                                    <input type="range" id="threshold-sensitivity" min="5" max="45" value="15" class="custom-slider">
+                                    <p class="slider-desc">Higher values extract text from dark or shaded images; lower values remove scan noise.</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- View 2: OCR Inspector / Results Editor (Split Screen) -->
+            <section class="app-view" id="view-inspector">
+                <div class="inspector-header">
+                    <div class="document-meta-inputs">
+                        <input type="text" id="doc-title-input" class="doc-title-editable" value="Scan 2026-06-08 16:30" placeholder="Enter document title...">
+                        <div class="tags-container" id="doc-tags-list">
+                            <span class="tag-badge-select" data-tag="Note"><i data-lucide="pencil-line"></i> Note</span>
+                            <span class="tag-badge-select" data-tag="Receipt"><i data-lucide="receipt"></i> Receipt</span>
+                            <span class="tag-badge-select" data-tag="Invoice"><i data-lucide="file-text"></i> Invoice</span>
+                            <span class="tag-badge-select" data-tag="Book"><i data-lucide="book-open"></i> Book</span>
+                            <span class="tag-badge-select" data-tag="Personal"><i data-lucide="user"></i> Personal</span>
+                        </div>
+                    </div>
+                    <div class="inspector-header-actions">
+                        <button class="btn btn-secondary btn-icon-text" id="btn-inspector-cancel">
+                            <i data-lucide="x"></i><span>Discard</span>
+                        </button>
+                        <button class="btn btn-primary btn-icon-text" id="btn-inspector-save">
+                            <i data-lucide="check"></i><span>Save Document</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="inspector-split-layout">
+                    <!-- Left: Warped Document View -->
+                    <div class="split-pane pane-image">
+                        <div class="pane-card">
+                            <div class="pane-card-header">
+                                <h3>Processed Document</h3>
+                                <span class="badge" id="processed-image-dim">1000 x 1400</span>
+                            </div>
+                            <div class="pane-card-body">
+                                <div class="inspected-image-container">
+                                    <canvas id="inspector-canvas"></canvas>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Right: OCR Rich Text Editor -->
+                    <div class="split-pane pane-text">
+                        <div class="pane-card">
+                            <div class="pane-card-header">
+                                <h3>Recognized Text</h3>
+                                <div class="header-tools">
+                                    <button class="btn btn-small btn-secondary btn-icon-only" id="btn-copy-text" title="Copy to Clipboard">
+                                        <i data-lucide="copy"></i>
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="pane-card-body flex-col">
+                                <!-- TTS Controls Bar -->
+                                <div class="tts-toolbar">
+                                    <div class="tts-controls">
+                                        <button class="btn-tts" id="btn-tts-play" title="Read Aloud">
+                                            <i data-lucide="play"></i>
+                                        </button>
+                                        <button class="btn-tts hidden" id="btn-tts-pause" title="Pause Reading">
+                                            <i data-lucide="pause"></i>
+                                        </button>
+                                        <button class="btn-tts" id="btn-tts-stop" title="Stop Reading">
+                                            <i data-lucide="square"></i>
+                                        </button>
+                                    </div>
+                                    <div class="tts-speed">
+                                        <label for="tts-speed-slider">Speed:</label>
+                                        <input type="range" id="tts-speed-slider" min="0.5" max="2.0" step="0.25" value="1.0" class="custom-slider-small">
+                                        <span id="tts-speed-lbl">1x</span>
+                                    </div>
+                                    <div class="tts-indicator hidden" id="tts-status-indicator">
+                                        <span class="tts-pulse"></span>
+                                        <span>Reading...</span>
+                                    </div>
+                                </div>
+
+                                <!-- Text Editor -->
+                                <textarea id="ocr-editor-textarea" class="ocr-textarea-editor" placeholder="Recognized text will be populated here..."></textarea>
+                                
+                                <div class="pane-card-footer">
+                                    <span class="char-count-lbl" id="char-count-lbl">0 characters | 0 words</span>
+                                    <div class="export-dropdown-container">
+                                        <button class="btn btn-secondary btn-icon-text" id="btn-export-dropdown">
+                                            <i data-lucide="download"></i><span>Export</span>
+                                        </button>
+                                        <div class="dropdown-menu hidden" id="export-dropdown-menu">
+                                            <button class="dropdown-item" id="btn-export-txt">
+                                                <i data-lucide="file-text" class="text-accent"></i><span>Download Text (.txt)</span>
+                                            </button>
+                                            <button class="dropdown-item" id="btn-export-pdf">
+                                                <i data-lucide="file" class="text-primary"></i><span>Download PDF (.pdf)</span>
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- View 3: My Documents (History & Search Vault) -->
+            <section class="app-view" id="view-history">
+                <div class="view-header">
+                    <div>
+                        <h1 class="view-title">Document Vault</h1>
+                        <p class="view-subtitle">Search, filter, view, and manage your scanned documents.</p>
+                    </div>
+                </div>
+
+                <!-- Search & Filters Bar -->
+                <div class="search-vault-card">
+                    <div class="search-inputs-row">
+                        <div class="search-bar-container">
+                            <i data-lucide="search" class="search-icon"></i>
+                            <input type="text" id="search-vault-input" class="search-input" placeholder="Search by document title or content text...">
+                            <button class="btn-clear-search hidden" id="btn-clear-search">
+                                <i data-lucide="x"></i>
+                            </button>
+                            <!-- Trie Autocomplete Suggestions Modal -->
+                            <div class="autocomplete-dropdown hidden" id="search-autocomplete-list"></div>
+                        </div>
+                        <div class="filter-tags-row" id="vault-filter-tags">
+                            <button class="tag-filter-btn active" data-tag="ALL">All Categories</button>
+                            <button class="tag-filter-btn" data-tag="Note"><i data-lucide="pencil-line" class="small-icon"></i> Notes</button>
+                            <button class="tag-filter-btn" data-tag="Receipt"><i data-lucide="receipt" class="small-icon"></i> Receipts</button>
+                            <button class="tag-filter-btn" data-tag="Invoice"><i data-lucide="file-text" class="small-icon"></i> Invoices</button>
+                            <button class="tag-filter-btn" data-tag="Book"><i data-lucide="book-open" class="small-icon"></i> Books</button>
+                            <button class="tag-filter-btn" data-tag="Personal"><i data-lucide="user" class="small-icon"></i> Personal</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Grid of Documents -->
+                <div class="document-grid-container">
+                    <div class="empty-state-panel hidden" id="history-empty-state">
+                        <div class="empty-icon-circle">
+                            <i data-lucide="folder-search"></i>
+                        </div>
+                        <h3>No documents found</h3>
+                        <p>Start scanning documents or adjust your search filter settings.</p>
+                        <button class="btn btn-primary btn-icon-text" id="btn-empty-state-new-scan">
+                            <i data-lucide="scan"></i><span>New Scan</span>
+                        </button>
+                    </div>
+
+                    <div class="document-grid" id="documents-grid-layout">
+                        <!-- Javascript will dynamically inject document cards here -->
+                    </div>
+                </div>
+            </section>
+
+            <!-- View 4: Settings & Statistics Panel -->
+            <section class="app-view" id="view-settings">
+                <div class="view-header">
+                    <div>
+                        <h1 class="view-title">Settings & Statistics</h1>
+                        <p class="view-subtitle">Adjust OCR libraries, monitor database metrics, and clear cache.</p>
+                    </div>
+                </div>
+
+                <div class="settings-grid">
+                    <!-- Column 1: Configs -->
+                    <div class="settings-card">
+                        <h2>OCR Configuration</h2>
+                        <div class="divider"></div>
+                        
+                        <div class="settings-control-group">
+                            <label for="settings-ocr-lang">Default Scan Language</label>
+                            <select id="settings-ocr-lang" class="form-select">
+                                <option value="eng" selected>English (eng)</option>
+                                <option value="spa">Spanish (spa)</option>
+                                <option value="fra">French (fra)</option>
+                                <option value="deu">German (deu)</option>
+                                <option value="chi_sim">Chinese Simplified (chi_sim)</option>
+                                <option value="jpn">Japanese (jpn)</option>
+                            </select>
+                            <p class="setting-help">Tesseract will download the required trained data when this language is first scanned.</p>
+                        </div>
+
+                        <div class="settings-control-group">
+                            <label>Default Output Size</label>
+                            <div class="output-aspect-presets">
+                                <button class="aspect-preset-btn active" data-w="1000" data-h="1400" id="preset-a4">
+                                    <span>A4 Page</span>
+                                    <span class="preset-sub">1000 x 1400</span>
+                                </button>
+                                <button class="aspect-preset-btn" data-w="1200" data-h="1600" id="preset-letter">
+                                    <span>Letter</span>
+                                    <span class="preset-sub">1200 x 1600</span>
+                                </button>
+                                <button class="aspect-preset-btn" data-w="800" data-h="1000" id="preset-custom">
+                                    <span>Standard</span>
+                                    <span class="preset-sub">800 x 1000</span>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Column 2: Storage Statistics -->
+                    <div class="settings-card">
+                        <h2>Storage & Analytics</h2>
+                        <div class="divider"></div>
+
+                        <div class="metrics-row-grid">
+                            <div class="metric-box">
+                                <span class="metric-num" id="metric-total-docs">0</span>
+                                <span class="metric-label">Total Scans</span>
+                            </div>
+                            <div class="metric-box">
+                                <span class="metric-num" id="metric-total-words">0</span>
+                                <span class="metric-label">Words Extracted</span>
+                            </div>
+                        </div>
+
+                        <div class="storage-breakdown">
+                            <h3>LocalStorage Consumption</h3>
+                            <div class="large-progress-bar">
+                                <div class="large-progress-fill" id="storage-large-fill" style="width: 0%"></div>
+                            </div>
+                            <div class="storage-details-row">
+                                <span id="storage-large-used-lbl">Used: 0 KB</span>
+                                <span id="storage-large-free-lbl">Free: 5120 KB</span>
+                            </div>
+                        </div>
+
+                        <div class="danger-zone">
+                            <h3>Danger Zone</h3>
+                            <p>This permanently deletes all your documents and search indices. This action is irreversible.</p>
+                            <button class="btn btn-danger btn-icon-text" id="btn-purge-storage">
+                                <i data-lucide="trash-2"></i><span>Clear All Scanned Data</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- Global Loading Overlay -->
+    <div class="loading-overlay hidden" id="global-loading">
+        <div class="loading-card">
+            <div class="spinner-outer">
+                <div class="spinner-inner"></div>
+                <div class="spinner-center" id="loading-percent">0%</div>
+            </div>
+            <h3 id="loading-status-title">Running OCR...</h3>
+            <p id="loading-status-detail">Preparing libraries and setting up worker thread. Please wait.</p>
+            <div class="progress-bar-linear">
+                <div class="progress-fill-linear" id="loading-progress-linear" style="width: 0%"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main JavaScript Core -->
+    <script type="module" src="app.js"></script>
+</body>
+</html>

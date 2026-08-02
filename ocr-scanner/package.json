@@ -1,0 +1,18 @@
+{
+  "name": "aurascan-ocr",
+  "version": "1.0.0",
+  "description": "AuraScan OCR: Premium Client-Side Document Scanner Application using image processing and prefix trie data structure.",
+  "main": "app.js",
+  "scripts": {
+    "dev": "npx http-server -p 8080"
+  },
+  "keywords": [
+    "ocr",
+    "document-scanner",
+    "image-processing",
+    "trie",
+    "tesseract"
+  ],
+  "author": "Antigravity",
+  "license": "MIT"
+}
